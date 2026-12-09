@@ -26,7 +26,7 @@ import pandas as pd
 TG_TOKEN = os.getenv("TG_TOKEN", "").strip()
 TG_CHAT_ID = os.getenv("TG_CHAT_ID", "").strip()
 
-TEST_MODE = os.getenv("TEST_MODE", "1") == "1"
+TEST_MODE = os.getenv("TEST_MODE", "0") == "1"
 
 ACCOUNT_BALANCE_USD = 100.0
 RISK_PERCENT = 0.5
