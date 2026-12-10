@@ -1,0 +1,89 @@
+{
+ "alerted": [],
+ "seen": {},
+ "cal": {
+  "fetched": "2026-12-10T11:50:36.552945+00:00",
+  "events": [
+   {
+    "id": "2026-12-07T13:30:00+00:00|EUR|ECB President-Designate Hernandez de Cos Speaks",
+    "title": "ECB President-Designate Hernandez de Cos Speaks",
+    "cur": "EUR",
+    "time": "2026-12-07T13:30:00+00:00",
+    "forecast": "-",
+    "previous": "-"
+   },
+   {
+    "id": "2026-12-09T19:00:00+00:00|USD|Federal Funds Rate",
+    "title": "Federal Funds Rate",
+    "cur": "USD",
+    "time": "2026-12-09T19:00:00+00:00",
+    "forecast": "4.25%",
+    "previous": "4.00%"
+   },
+   {
+    "id": "2026-12-09T19:00:00+00:00|USD|FOMC Economic Projections",
+    "title": "FOMC Economic Projections",
+    "cur": "USD",
+    "time": "2026-12-09T19:00:00+00:00",
+    "forecast": "-",
+    "previous": "-"
+   },
+   {
+    "id": "2026-12-09T19:00:00+00:00|USD|FOMC Statement",
+    "title": "FOMC Statement",
+    "cur": "USD",
+    "time": "2026-12-09T19:00:00+00:00",
+    "forecast": "-",
+    "previous": "-"
+   },
+   {
+    "id": "2026-12-09T19:30:00+00:00|USD|FOMC Press Conference",
+    "title": "FOMC Press Conference",
+    "cur": "USD",
+    "time": "2026-12-09T19:30:00+00:00",
+    "forecast": "-",
+    "previous": "-"
+   },
+   {
+    "id": "2026-12-10T13:30:00+00:00|USD|Core CPI m/m",
+    "title": "Core CPI m/m",
+    "cur": "USD",
+    "time": "2026-12-10T13:30:00+00:00",
+    "forecast": "0.2%",
+    "previous": "0.3%"
+   },
+   {
+    "id": "2026-12-10T13:30:00+00:00|USD|Core CPI y/y",
+    "title": "Core CPI y/y",
+    "cur": "USD",
+    "time": "2026-12-10T13:30:00+00:00",
+    "forecast": "2.9%",
+    "previous": "2.6%"
+   },
+   {
+    "id": "2026-12-10T13:30:00+00:00|USD|CPI m/m",
+    "title": "CPI m/m",
+    "cur": "USD",
+    "time": "2026-12-10T13:30:00+00:00",
+    "forecast": "-0.1%",
+    "previous": "0.4%"
+   },
+   {
+    "id": "2026-12-10T13:30:00+00:00|USD|CPI y/y",
+    "title": "CPI y/y",
+    "cur": "USD",
+    "time": "2026-12-10T13:30:00+00:00",
+    "forecast": "3.7%",
+    "previous": "3.7%"
+   },
+   {
+    "id": "2026-12-11T07:00:00+00:00|GBP|GDP m/m",
+    "title": "GDP m/m",
+    "cur": "GBP",
+    "time": "2026-12-11T07:00:00+00:00",
+    "forecast": "0.1%",
+    "previous": "0.2%"
+   }
+  ]
+ }
+}
