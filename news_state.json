@@ -1,8 +1,31 @@
 {
- "alerted": [],
- "seen": {},
+ "alerted": [
+  "2026-12-10T13:30:00+00:00|USD|Core CPI m/m",
+  "2026-12-10T13:30:00+00:00|USD|Core CPI y/y",
+  "2026-12-10T13:30:00+00:00|USD|CPI m/m",
+  "2026-12-10T13:30:00+00:00|USD|CPI y/y"
+ ],
+ "seen": {
+  "Cointelegraph": [
+   "https://cointelegraph.com/news/dolomite-no-bad-debt-usd1-withdrawal-crunch?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/news/us-bipartisan-trace-act-targets-anonymous-access-ai-hacking-tools?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/markets/bitcoin-loses-50k-all-hawkish-fed-meeting-stock-futures?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/news/wall-street-overnight-trading-vs-crypto?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/news/deepseek-ipo-250-billion-february-filing?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/news/eu-council-parliament-reach-deal-digital-euro-rules?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/news/what-happened-in-crypto-today?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/news/hong-kong-passes-crypto-tax-break-courting-funds-and-family-offices?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/news/anthropics-elliptic-curve-attack-could-cost-hundreds-of-millions-to-billions?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/news/broadridge-pilots-stock-tokenization-employee-shareholders?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/news/feds-warsh-signals-changes-to-interest-rate-forecasts-in-2027?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/news/cypherpunk-shore-up-share-price-reverse-stock-split-nasdaq?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/news/lummis-us-sec-cftc-stalled-clarity-act-regulatory-blueprint?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/news/fed-raises-interest-rates-25-basis-points-crypto-investors-eye-2027-outlook?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/news/lagarde-digital-euro-much-better-stablecoins-eu-cbdc?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound"
+  ]
+ },
  "cal": {
-  "fetched": "2026-12-10T11:50:36.552945+00:00",
+  "fetched": "2026-12-10T13:17:37.934019+00:00",
   "events": [
    {
     "id": "2026-12-07T13:30:00+00:00|EUR|ECB President-Designate Hernandez de Cos Speaks",
@@ -85,5 +108,6 @@
     "previous": "0.2%"
    }
   ]
- }
+ },
+ "daily": "2026-12-10"
 }
