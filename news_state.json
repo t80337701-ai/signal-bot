@@ -7,6 +7,8 @@
  ],
  "seen": {
   "Cointelegraph": [
+   "https://cointelegraph.com/news/ledger-bitcoin-taproot-flaw-patched-november?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/news/thorchain-proposal-nodes-turn-away-illicit-funds?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
    "https://cointelegraph.com/news/blockchaincom-secures-nigerian-sec-registration?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
    "https://cointelegraph.com/news/washington-judge-rules-coinbase-staking-service-not-securities?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
    "https://cointelegraph.com/markets/bitcoin-losses-ai-financing-fears-asian-stocks?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
@@ -42,7 +44,7 @@
   ]
  },
  "cal": {
-  "fetched": "2026-12-11T11:09:26.698330+00:00",
+  "fetched": "2026-12-11T12:43:49.731227+00:00",
   "events": [
    {
     "id": "2026-12-07T13:30:00+00:00|EUR|ECB President-Designate Hernandez de Cos Speaks",
