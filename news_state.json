@@ -51,7 +51,7 @@
   ]
  },
  "cal": {
-  "fetched": "2026-12-12T02:36:42.936872+00:00",
+  "fetched": "2026-12-12T04:06:40.988686+00:00",
   "events": [
    {
     "id": "2026-12-07T13:30:00+00:00|EUR|ECB President-Designate Hernandez de Cos Speaks",
@@ -135,5 +135,5 @@
    }
   ]
  },
- "daily": "2026-12-11"
+ "daily": "2026-12-12"
 }
