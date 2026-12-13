@@ -54,7 +54,10 @@ MIN_SCORE = 3
 LOT_MULT = {3: 0.75, 4: 1.0, 5: 1.5}
 
 TRADE_HOURS_UTC = None           # крипто 24/7 кор мекунад
-MAX_BAR_AGE_MIN = 40             # агар шамъ аз 40 дақиқа кӯҳна бошад (бозор пӯшида), нафиристад
+SIGNAL_MAX_AGE_MIN = 60          # сигнали аз 60 дақиқа кӯҳна нафиристода мешавад
+MAX_CATCHUP_BARS = 4             # агар иҷро дер шуд, то 4 шамъи гузаштаро низ месанҷад
+LATE_AGE_MIN = 20                # сигнал аз 20 дақиқа кӯҳна бошад, «дер расид» менависад
+LATE_PROGRESS = 0.30             # нарх аллакай 30% роҳи ба TP расида бошад, «ДЕР ШУД» менависад
 STATE_FILE = "state2.json"
 # =====================================================
 
@@ -210,7 +213,7 @@ def calc_lot(sl_dist, contract, mult, lot_min):
     return lot, lot * loss_per_lot, risk
 
 
-def build_message(sym, direction, score, reasons, price, atr_value):
+def build_message(sym, direction, score, reasons, price, atr_value, age_min=0, current=None):
     d = sym["digits"]
     sl_dist = atr_value * ATR_SL_MULT
     tp_dist = sl_dist * RR
@@ -231,6 +234,19 @@ def build_message(sym, direction, score, reasons, price, atr_value):
             f"Take Profit: {tp:.{d}f} ({tp_dist / pip:.1f} {unit})\n"
             f"Лот: {lot} (хатар ≈ ${real_risk:.2f})\n"
             f"⚠️ Нарх аз Yahoo аст. Дар MT5 SL ва TP-ро бо ҳамин МАСОФА аз нархи воқеӣ гузоред.")
+    moved = 0.0
+    if current is not None:
+        moved = (current - price) if direction == "BUY" else (price - current)
+        if moved <= -sl_dist:
+            return None                                 # нарх аллакай аз SL гузаштааст
+    progress = moved / tp_dist if tp_dist else 0.0
+    text += f"\n⏱ Сигнал {int(age_min)} дақиқа пеш (шамъ пӯшид)."
+    if current is not None:
+        text += f"\nНархи ҳозираи Yahoo: {current:.{d}f} ({progress * 100:+.0f}% ба TP)"
+    if progress >= LATE_PROGRESS:
+        text = "⏳ ДЕР ШУД: нарх аллакай ба TP наздик шудааст. Ин сигналро гузаред.\n\n" + text
+    elif age_min > LATE_AGE_MIN:
+        text = "⚠️ Сигнал дер расид. Пеш аз вуруд нархи MT5-ро бо «Вуруд» муқоиса кунед.\n\n" + text
     if real_risk > wanted * 3:
         text += "\n⚠️ Баланс барои ин ҷуфт хурд аст: лоти ҳадди ақал хатарро зиёд мекунад. Ин сигналро гузаред ё лотро ҳисоб кунед."
     return text
@@ -271,20 +287,35 @@ def main():
 
     for s in SYMBOLS:
         name = s["name"]
-        df = prepare(fetch(s["yahoo"], TF_INTERVAL, TF_RANGE), TF_MIN, now)
+        raw = fetch(s["yahoo"], TF_INTERVAL, TF_RANGE)
+        df = prepare(raw, TF_MIN, now)
         if df is None:
             log(f"{name}: маълумот нарасид")
             continue
 
         cur = df.iloc[-1]
         key = cur["time"].isoformat()
-        if state["bars"].get(name) == key:
+        last = state["bars"].get(name)
+        if last == key:
             continue                                    # ин шамъ аллакай таҳлил шудааст
+        last_dt = datetime.fromisoformat(last) if last else None
+        current_price = float(raw.iloc[-1]["close"])    # нархи ҳозира (шамъи ҳанӯз кушода)
 
-        bar_end = cur["time"] + timedelta(minutes=TF_MIN)
-        stale = now - bar_end > timedelta(minutes=MAX_BAR_AGE_MIN)
-        off_hours = TRADE_HOURS_UTC and not (TRADE_HOURS_UTC[0] <= bar_end.hour < TRADE_HOURS_UTC[1])
-        if stale or off_hours:
+        # Шамъҳои пӯшидаи нав, ки дар танаффус аз даст рафта буданд
+        cutoff = now - timedelta(minutes=SIGNAL_MAX_AGE_MIN)
+        first_i = len(df) - (MAX_CATCHUP_BARS if last_dt else 1)
+        cands = []
+        for i in range(max(first_i, EMA_TREND), len(df)):
+            t = df.iloc[i]["time"]
+            bar_end = t + timedelta(minutes=TF_MIN)
+            if last_dt is not None and t <= last_dt:
+                continue
+            if bar_end < cutoff:
+                continue
+            if TRADE_HOURS_UTC and not (TRADE_HOURS_UTC[0] <= bar_end.hour < TRADE_HOURS_UTC[1]):
+                continue
+            cands.append(i)
+        if not cands:
             state["bars"][name] = key
             continue
 
@@ -293,15 +324,30 @@ def main():
             log(f"{name}: маълумоти H1 нарасид")
             continue
 
-        res = analyze(df, htf)
-        if res is None or res[1] < MIN_SCORE:
+        found = None
+        for i in cands:
+            bar_end = df.iloc[i]["time"] + timedelta(minutes=TF_MIN)
+            htf_part = htf[htf["time"] + timedelta(minutes=HTF_MIN) <= bar_end]
+            if len(htf_part) < 2:
+                continue
+            res = analyze(df.iloc[:i + 1], htf_part)
+            if res is not None and res[1] >= MIN_SCORE:
+                found = (i, res)                        # охирин сигнал боқӣ мемонад
+        if found is None:
             state["bars"][name] = key
             continue
 
-        direction, score, reasons = res
-        text = build_message(s, direction, score, reasons, float(cur["close"]), float(cur["atr"]))
+        i, (direction, score, reasons) = found
+        row = df.iloc[i]
+        age_min = (now - (row["time"] + timedelta(minutes=TF_MIN))).total_seconds() / 60
+        text = build_message(s, direction, score, reasons, float(row["close"]), float(row["atr"]),
+                             age_min, current_price)
+        if text is None:
+            log(f"{name}: сигнал дер шуд (нарх аллакай аз SL гузашт), нафиристода шуд")
+            state["bars"][name] = key
+            continue
         if send_telegram(text):
-            log(f"Сигнал фиристода шуд: {name} {direction} хол={score}")
+            log(f"Сигнал фиристода шуд: {name} {direction} хол={score} ({age_min:.0f} дақиқа пеш)")
             state["bars"][name] = key                   # агар фиристода нашуд, дафъаи оянда такрор мекунем
 
     today = now.strftime("%Y-%m-%d")
@@ -314,3 +360,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
