@@ -1,842 +1,361 @@
-
 """
-GOLD & FOREX SIGNAL BOT
-GitHub Actions + Telegram
-Timeframe: M15
-Signals: BUY / SELL
-Indicators: EMA, RSI, ADX, ATR
+Боти сигналӣ барои GitHub Actions (бе ноутбук, бе MT5)
+=====================================================
+- Нархро аз Yahoo Finance мегирад (ройгон)
+- Ҳар 15 дақиқа (аз рӯи workflow) шамъи пӯшидаро таҳлил мекунад
+- Сигнал ёфт шавад, ба Telegram мефиристад: вуруд, Stop Loss, Take Profit ва ЛОТ
+- Худаш савдо намекушояд. Шумо сигналро дар MT5 мегузоред.
+
+Token ва chat id дар GitHub Secrets нигоҳ дошта мешаванд (TG_TOKEN, TG_CHAT_ID).
 """
 
-import os
 import json
 import math
+import os
+import re
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
-import urllib.error
-
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
 import pandas as pd
 
+# ===================== ТАНЗИМОТ =====================
+TG_TOKEN = re.sub(r"[^0-9A-Za-z:_\-]", "", os.environ.get("TG_TOKEN", ""))   # ҳар чизи иловагиро тоза мекунад
+TG_CHAT_ID = re.sub(r"[^0-9\-]", "", os.environ.get("TG_CHAT_ID", ""))
+TEST_MODE = os.environ.get("TEST_MODE", "0") == "1"
 
-# ================= SETTINGS =================
-
-TG_TOKEN = os.getenv("TG_TOKEN", "").strip()
-TG_CHAT_ID = os.getenv("TG_CHAT_ID", "").strip()
-
-TEST_MODE = os.getenv("TEST_MODE", "0") == "1"
-
+# Балансатон ба ДОЛЛАР. Агар ҳисоби СЕНТ бошад, барои мисол 849 цент = 8.49 доллар.
 ACCOUNT_BALANCE_USD = 100.0
-RISK_PERCENT = 0.5
+RISK_PERCENT = 0.5               # хатар барои як савдо (% аз баланс)
+LOT_MIN, LOT_STEP, MAX_LOT = 0.01, 0.01, 0.5
 
-LOT_MIN = 0.01
-LOT_STEP = 0.01
-MAX_LOT = 0.50
-
+# contract = ҳаҷми як лот, pip = андозаи як пункт барои намоиш
 SYMBOLS = [
-    {
-        "name": "EURUSD",
-        "yahoo": "EURUSD=X",
-        "contract": 100000,
-        "pip": 0.0001,
-        "digits": 5
-    },
-    {
-        "name": "GBPUSD",
-        "yahoo": "GBPUSD=X",
-        "contract": 100000,
-        "pip": 0.0001,
-        "digits": 5
-    },
-    {
-        "name": "XAUUSD",
-        "yahoo": "GC=F",
-        "contract": 100,
-        "pip": 1.0,
-        "digits": 2
-    }
+    {"name": "EURUSD", "yahoo": "EURUSD=X", "contract": 100000, "pip": 0.0001, "unit": "pip", "digits": 5},
+    {"name": "GBPUSD", "yahoo": "GBPUSD=X", "contract": 100000, "pip": 0.0001, "unit": "pip", "digits": 5},
+    {"name": "XAUUSD", "yahoo": "GC=F",     "contract": 100,    "pip": 1.0,    "unit": "$",   "digits": 2},
 ]
 
-TF_INTERVAL = "15m"
-TF_MIN = 15
-TF_RANGE = "30d"
+TF_NAME, TF_INTERVAL, TF_MIN, TF_RANGE = "M15", "15m", 15, "30d"
+HTF_INTERVAL, HTF_MIN, HTF_RANGE = "60m", 60, "3mo"
 
-HTF_INTERVAL = "60m"
-HTF_MIN = 60
-HTF_RANGE = "3mo"
-
-EMA_FAST = 20
-EMA_SLOW = 50
-EMA_TREND = 200
-
-RSI_PERIOD = 14
-ADX_PERIOD = 14
-ATR_PERIOD = 14
-
-ADX_MIN = 20
+EMA_FAST, EMA_SLOW, EMA_TREND, HTF_EMA = 20, 50, 200, 50
+RSI_PERIOD, ADX_PERIOD, ADX_MIN, ATR_PERIOD = 14, 14, 20, 14
 BREAKOUT_BARS = 20
 
-ATR_SL_MULT = 1.5
-RR = 1.5
+ATR_SL_MULT = 1.5                # SL = 1.5 × ATR
+RR = 1.5                         # TP = 1.5 × SL
 
 MIN_SCORE = 3
+LOT_MULT = {3: 0.75, 4: 1.0, 5: 1.5}
 
-LOT_MULT = {
-    3: 0.75,
-    4: 1.0,
-    5: 1.5
-}
-
-TRADE_HOURS_UTC = (7, 20)
-MAX_BAR_AGE_MIN = 40
-
+TRADE_HOURS_UTC = (7, 20)        # None = ҳамеша
+SIGNAL_MAX_AGE_MIN = 60          # сигнали аз 60 дақиқа кӯҳна нафиристода мешавад
+MAX_CATCHUP_BARS = 4             # агар иҷро дер шуд, то 4 шамъи гузаштаро низ месанҷад
+LATE_AGE_MIN = 20                # сигнал аз 20 дақиқа кӯҳна бошад, «дер расид» менависад
+LATE_PROGRESS = 0.30             # нарх аллакай 30% роҳи ба TP расида бошад, «ДЕР ШУД» менависад
 STATE_FILE = "state.json"
-
-# =============================================
-
-
-def log(message):
-    now = datetime.now(timezone.utc)
-    print(now.strftime("%H:%M:%S"), "|", message, flush=True)
+# =====================================================
 
 
-# =============== TELEGRAM ===================
+def log(msg):
+    print(datetime.now(timezone.utc).strftime("%H:%M:%S"), "|", msg, flush=True)
 
-def send_telegram(message):
 
-    if not TG_TOKEN:
-        log("ХАТО: TG_TOKEN дар GitHub Secrets нест")
+# ---------- Telegram ----------
+def send_telegram(text):
+    if not TG_TOKEN or not TG_CHAT_ID:
+        log("[Telegram танзим нашудааст] " + text.replace("\n", " | "))
         return False
-
-    if not TG_CHAT_ID:
-        log("ХАТО: TG_CHAT_ID дар GitHub Secrets нест")
-        return False
-
-    url = (
-        f"https://api.telegram.org/"
-        f"bot{TG_TOKEN}/sendMessage"
-    )
-
-    data = urllib.parse.urlencode({
-        "chat_id": TG_CHAT_ID,
-        "text": message
-    }).encode("utf-8")
-
-    request = urllib.request.Request(
-        url,
-        data=data,
-        headers={"User-Agent": "Python Signal Bot"}
-    )
-
+    url = f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage"
+    data = urllib.parse.urlencode({"chat_id": TG_CHAT_ID, "text": text}).encode()
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
-
-            result = json.loads(
-                response.read().decode("utf-8")
-            )
-
-        if result.get("ok") is True:
-            log("Telegram: Паём фиристода шуд ✅")
-            return True
-
-        log("Telegram API хато: " + str(result))
-        return False
-
-    except urllib.error.HTTPError as error:
-
-        details = error.read().decode(
-            "utf-8", errors="replace"
-        )
-
-        log(
-            f"Telegram HTTP {error.code}: {details}"
-        )
-
-        return False
-
-    except urllib.error.URLError as error:
-
-        log(f"Telegram Network Error: {error.reason}")
-        return False
-
-    except Exception as error:
-
-        log(
-            f"Telegram Error: {type(error).__name__}: {error}"
-        )
-
-        return False
-
-
-# =============== YAHOO DATA ==================
-
-def parse_chart(data):
-
-    result = data["chart"]["result"]
-
-    if not result:
-        raise ValueError("Yahoo маълумот надод")
-
-    chart = result[0]
-
-    timestamps = chart.get("timestamp")
-
-    if not timestamps:
-        raise ValueError("Timestamp холӣ аст")
-
-    quote = chart["indicators"]["quote"][0]
-
-    df = pd.DataFrame({
-        "time": pd.to_datetime(
-            timestamps, unit="s", utc=True
-        ),
-        "open": quote["open"],
-        "high": quote["high"],
-        "low": quote["low"],
-        "close": quote["close"]
-    })
-
-    return (
-        df.replace([np.inf, -np.inf], np.nan)
-        .dropna()
-        .reset_index(drop=True)
-    )
-
-
-def fetch(symbol, interval, period):
-
-    url = (
-        "https://query1.finance.yahoo.com/v8/finance/chart/"
-        + urllib.parse.quote(symbol)
-        + f"?interval={interval}&range={period}"
-    )
-
-    request = urllib.request.Request(
-        url,
-        headers={"User-Agent": "Mozilla/5.0"}
-    )
-
-    for attempt in range(3):
-
+        urllib.request.urlopen(urllib.request.Request(url, data=data), timeout=15)
+        return True
+    except urllib.error.HTTPError as e:
         try:
-
-            with urllib.request.urlopen(
-                request, timeout=20
-            ) as response:
-
-                data = json.loads(
-                    response.read().decode("utf-8")
-                )
-
-            if data.get("chart", {}).get("error"):
-                raise ValueError(
-                    str(data["chart"]["error"])
-                )
-
-            return parse_chart(data)
-
-        except Exception as error:
-
-            log(
-                f"Yahoo {symbol}: "
-                f"{type(error).__name__}: {error}"
-            )
-
-            time.sleep(3)
-
-    return None
+            desc = json.load(e).get("description", "")
+        except Exception:
+            desc = ""
+        log(f"Хатогии Telegram: HTTP {e.code} {desc}")   # token-ро чоп намекунем
+        return False
+    except Exception as e:
+        log(f"Хатогии Telegram: {type(e).__name__}")
+        return False
 
 
-# =============== INDICATORS ==================
-
-def ema(series, period):
-
-    return series.ewm(
-        span=period,
-        adjust=False
-    ).mean()
-
-
-def atr(df, period):
-
-    previous = df["close"].shift(1)
-
-    tr = pd.concat([
-        df["high"] - df["low"],
-        (df["high"] - previous).abs(),
-        (df["low"] - previous).abs()
-    ], axis=1).max(axis=1)
-
-    return tr.ewm(
-        alpha=1 / period,
-        adjust=False
-    ).mean()
-
-
-def rsi(series, period):
-
-    delta = series.diff()
-
-    gain = delta.clip(lower=0)
-    loss = -delta.clip(upper=0)
-
-    avg_gain = gain.ewm(
-        alpha=1 / period,
-        adjust=False
-    ).mean()
-
-    avg_loss = loss.ewm(
-        alpha=1 / period,
-        adjust=False
-    ).mean()
-
-    rs = avg_gain / avg_loss.replace(0, np.nan)
-
-    return (
-        100 - (100 / (1 + rs))
-    ).fillna(50)
-
-
-def adx(df, period):
-
-    up = df["high"].diff()
-    down = -df["low"].diff()
-
-    plus_dm = pd.Series(
-        np.where(
-            (up > down) & (up > 0),
-            up, 0.0
-        ),
-        index=df.index
-    )
-
-    minus_dm = pd.Series(
-        np.where(
-            (down > up) & (down > 0),
-            down, 0.0
-        ),
-        index=df.index
-    )
-
-    average_atr = atr(df, period)
-
-    plus_di = (
-        100 * plus_dm.ewm(
-            alpha=1 / period,
-            adjust=False
-        ).mean() / average_atr
-    )
-
-    minus_di = (
-        100 * minus_dm.ewm(
-            alpha=1 / period,
-            adjust=False
-        ).mean() / average_atr
-    )
-
-    denominator = (plus_di + minus_di).replace(0, np.nan)
-
-    dx = (
-        100 * (plus_di - minus_di).abs()
-        / denominator
-    )
-
-    return dx.ewm(
-        alpha=1 / period,
-        adjust=False
-    ).mean().fillna(0)
-
-
-# =============== PREPARE DATA ================
-
-def prepare(df, minutes, now):
-
-    if df is None or df.empty:
-        return None
-
-    df = df.copy()
-
-    # Танҳо шамъҳои пӯшида
-    df = df[
-        df["time"] + timedelta(minutes=minutes) <= now
-    ].reset_index(drop=True)
-
-    if len(df) < EMA_TREND + 30:
-        return None
-
-    df["ema_fast"] = ema(df["close"], EMA_FAST)
-    df["ema_slow"] = ema(df["close"], EMA_SLOW)
-    df["ema_trend"] = ema(df["close"], EMA_TREND)
-
-    df["ema_htf"] = ema(df["close"], 50)
-
-    df["rsi"] = rsi(df["close"], RSI_PERIOD)
-    df["adx"] = adx(df, ADX_PERIOD)
-    df["atr"] = atr(df, ATR_PERIOD)
-
-    df = df.replace(
-        [np.inf, -np.inf], np.nan
-    )
-
+# ---------- Маълумот ----------
+def parse_chart(data):
+    res = data["chart"]["result"][0]
+    q = res["indicators"]["quote"][0]
+    df = pd.DataFrame({
+        "time": pd.to_datetime(res["timestamp"], unit="s", utc=True),
+        "open": q["open"], "high": q["high"], "low": q["low"], "close": q["close"],
+    })
     return df.dropna().reset_index(drop=True)
 
 
-# =============== SIGNAL ANALYSIS =============
+def fetch(yahoo_symbol, interval, rng):
+    url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
+           f"{urllib.parse.quote(yahoo_symbol)}?interval={interval}&range={rng}")
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    for _ in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return parse_chart(json.load(r))
+        except Exception as e:
+            log(f"Хатогии маълумот {yahoo_symbol}: {type(e).__name__}")
+            time.sleep(3)
+    return None
 
+
+# ---------- Индикаторҳо ----------
+def ema(s, p):
+    return s.ewm(span=p, adjust=False).mean()
+
+
+def atr(df, p):
+    pc = df["close"].shift(1)
+    tr = pd.concat([df["high"] - df["low"], (df["high"] - pc).abs(),
+                    (df["low"] - pc).abs()], axis=1).max(axis=1)
+    return tr.ewm(alpha=1 / p, adjust=False).mean()
+
+
+def rsi(s, p):
+    d = s.diff()
+    gain = d.clip(lower=0).ewm(alpha=1 / p, adjust=False).mean()
+    loss = (-d.clip(upper=0)).ewm(alpha=1 / p, adjust=False).mean()
+    return (100 - 100 / (1 + gain / loss.replace(0, np.nan))).fillna(100)
+
+
+def adx(df, p):
+    up, down = df["high"].diff(), -df["low"].diff()
+    plus_dm = pd.Series(np.where((up > down) & (up > 0), up, 0.0), index=df.index)
+    minus_dm = pd.Series(np.where((down > up) & (down > 0), down, 0.0), index=df.index)
+    a = atr(df, p)
+    pdi = 100 * plus_dm.ewm(alpha=1 / p, adjust=False).mean() / a
+    mdi = 100 * minus_dm.ewm(alpha=1 / p, adjust=False).mean() / a
+    dx = 100 * (pdi - mdi).abs() / (pdi + mdi)
+    return dx.ewm(alpha=1 / p, adjust=False).mean()
+
+
+def prepare(df, minutes, now):
+    """Фақат шамъҳои пӯшидаро мемонад ва индикаторҳоро ҳисоб мекунад."""
+    if df is None:
+        return None
+    df = df[df["time"] + timedelta(minutes=minutes) <= now].reset_index(drop=True)
+    if len(df) < EMA_TREND + 30:
+        return None
+    df["ema_fast"] = ema(df["close"], EMA_FAST)
+    df["ema_slow"] = ema(df["close"], EMA_SLOW)
+    df["ema_trend"] = ema(df["close"], EMA_TREND)
+    df["ema_htf"] = ema(df["close"], HTF_EMA)
+    df["rsi"] = rsi(df["close"], RSI_PERIOD)
+    df["adx"] = adx(df, ATR_PERIOD)
+    df["atr"] = atr(df, ATR_PERIOD)
+    return df
+
+
+# ---------- Таҳлил ----------
 def analyze(df, htf):
+    """Шамъи охирини пӯшида = df.iloc[-1]. Баргардонад (самт, хол, сабабҳо) ё None."""
+    cur, prev = df.iloc[-1], df.iloc[-2]
+    window = df.iloc[-1 - BREAKOUT_BARS:-1]
 
-    if df is None or htf is None:
-        return None
-
-    if len(df) < BREAKOUT_BARS + 2:
-        return None
-
-    if len(htf) < 2:
-        return None
-
-    current = df.iloc[-1]
-    previous = df.iloc[-2]
-
-    higher = htf.iloc[-1]
-
-    window = df.iloc[
-        -1 - BREAKOUT_BARS:-1
-    ]
-
-    buy = []
-    sell = []
-
-    # EMA crossover
-    if (
-        previous["ema_fast"] <= previous["ema_slow"]
-        and current["ema_fast"] > current["ema_slow"]
-    ):
-        buy.append("EMA crossover")
-
-    if (
-        previous["ema_fast"] >= previous["ema_slow"]
-        and current["ema_fast"] < current["ema_slow"]
-    ):
-        sell.append("EMA crossover")
-
-    # Breakout
-    if current["close"] > window["high"].max():
+    buy, sell = [], []
+    if prev["ema_fast"] <= prev["ema_slow"] and cur["ema_fast"] > cur["ema_slow"]:
+        buy.append("EMA убур")
+    if prev["ema_fast"] >= prev["ema_slow"] and cur["ema_fast"] < cur["ema_slow"]:
+        sell.append("EMA убур")
+    if cur["close"] > window["high"].max():
         buy.append("Breakout")
-
-    if current["close"] < window["low"].min():
+    if cur["close"] < window["low"].min():
         sell.append("Breakout")
 
-    # Як самт интихоб мешавад
-    if buy and not sell:
-        direction = "BUY"
-        reasons = buy
-
-    elif sell and not buy:
-        direction = "SELL"
-        reasons = sell
-
+    if buy:
+        direction, reasons = "BUY", buy
+    elif sell:
+        direction, reasons = "SELL", sell
     else:
         return None
 
     score = 1
-
+    h = htf.iloc[-1]
     if direction == "BUY":
-
-        if current["close"] > current["ema_trend"]:
-            score += 1
-            reasons.append("EMA200 trend")
-
-        if 50 <= current["rsi"] <= 70:
-            score += 1
-            reasons.append("RSI confirmation")
-
-        if higher["close"] > higher["ema_htf"]:
-            score += 1
-            reasons.append("H1 uptrend")
-
+        if cur["close"] > cur["ema_trend"]:
+            score += 1; reasons.append("болои EMA200")
+        if 50 <= cur["rsi"] <= 70:
+            score += 1; reasons.append("RSI тасдиқ")
+        if h["close"] > h["ema_htf"]:
+            score += 1; reasons.append("тренди H1 боло")
     else:
-
-        if current["close"] < current["ema_trend"]:
-            score += 1
-            reasons.append("EMA200 trend")
-
-        if 30 <= current["rsi"] <= 50:
-            score += 1
-            reasons.append("RSI confirmation")
-
-        if higher["close"] < higher["ema_htf"]:
-            score += 1
-            reasons.append("H1 downtrend")
-
-    if current["adx"] >= ADX_MIN:
-        score += 1
-        reasons.append("ADX strong")
-
+        if cur["close"] < cur["ema_trend"]:
+            score += 1; reasons.append("поёни EMA200")
+        if 30 <= cur["rsi"] <= 50:
+            score += 1; reasons.append("RSI тасдиқ")
+        if h["close"] < h["ema_htf"]:
+            score += 1; reasons.append("тренди H1 поён")
+    if cur["adx"] >= ADX_MIN:
+        score += 1; reasons.append("ADX қавӣ")
     return direction, score, reasons
 
 
-# =============== LOT CALCULATION =============
-
-def calc_lot(sl_distance, contract, multiplier):
-
-    if sl_distance <= 0:
-        return LOT_MIN, 0, 0
-
-    wanted_risk = (
-        ACCOUNT_BALANCE_USD
-        * RISK_PERCENT / 100
-        * multiplier
-    )
-
-    loss_per_lot = sl_distance * contract
-
-    raw_lot = wanted_risk / loss_per_lot
-
-    steps = math.floor(
-        raw_lot / LOT_STEP + 1e-9
-    )
-
-    lot = steps * LOT_STEP
-
-    lot = max(
-        LOT_MIN,
-        min(lot, MAX_LOT)
-    )
-
-    lot = round(lot, 2)
-
-    actual_risk = lot * loss_per_lot
-
-    return lot, actual_risk, wanted_risk
+# ---------- Лот ----------
+def calc_lot(sl_dist, contract, mult):
+    risk = ACCOUNT_BALANCE_USD * RISK_PERCENT / 100.0 * mult
+    loss_per_lot = sl_dist * contract
+    lot = math.floor(risk / loss_per_lot / LOT_STEP) * LOT_STEP
+    lot = round(max(LOT_MIN, min(lot, MAX_LOT)), 2)
+    return lot, lot * loss_per_lot, risk
 
 
-# =============== BUILD SIGNAL ================
-
-def build_message(
-    symbol,
-    direction,
-    score,
-    reasons,
-    price,
-    atr_value
-):
-
-    digits = symbol["digits"]
-
-    sl_distance = atr_value * ATR_SL_MULT
-    tp_distance = sl_distance * RR
-
+def build_message(sym, direction, score, reasons, price, atr_value, age_min=0, current=None):
+    d = sym["digits"]
+    sl_dist = atr_value * ATR_SL_MULT
+    tp_dist = sl_dist * RR
     if direction == "BUY":
-
-        sl = price - sl_distance
-        tp = price + tp_distance
-
+        sl, tp = price - sl_dist, price + tp_dist
     else:
+        sl, tp = price + sl_dist, price - tp_dist
 
-        sl = price + sl_distance
-        tp = price - tp_distance
-
-    multiplier = LOT_MULT.get(score, 1.0)
-
-    lot, actual_risk, wanted_risk = calc_lot(
-        sl_distance,
-        symbol["contract"],
-        multiplier
-    )
-
+    lot, real_risk, wanted = calc_lot(sl_dist, sym["contract"], LOT_MULT.get(score, 1.0))
     icon = "🟢" if direction == "BUY" else "🔴"
+    pip, unit = sym["pip"], sym["unit"]
 
-    message = (
-        f"{icon} {direction} SIGNAL\n"
-        f"━━━━━━━━━━━━━━\n"
-        f"Symbol: {symbol['name']}\n"
-        f"Timeframe: M15\n"
-        f"Strength: {score}/5 ⭐\n"
-        f"Reasons: {', '.join(reasons)}\n"
-        f"━━━━━━━━━━━━━━\n"
-        f"Entry: {price:.{digits}f}\n"
-        f"Stop Loss: {sl:.{digits}f}\n"
-        f"Take Profit: {tp:.{digits}f}\n"
-        f"SL distance: {sl_distance:.{digits}f}\n"
-        f"TP distance: {tp_distance:.{digits}f}\n"
-        f"━━━━━━━━━━━━━━\n"
-        f"LOT: {lot:.2f}\n"
-        f"Estimated risk: ${actual_risk:.2f}\n"
-        f"Target risk: ${wanted_risk:.2f}\n"
-        f"━━━━━━━━━━━━━━\n"
-        f"⚠️ Сигнал аз Yahoo Finance аст.\n"
-        f"Нарх ва лотро бо брокери MT5 санҷед.\n"
-        f"Бот савдоро худаш намекушояд."
-    )
-
-    if actual_risk > wanted_risk * 1.25:
-
-        message += (
-            "\n\n⚠️ ОГОҲӢ: Лоти минималӣ "
-            "аз хатари мақсаднок зиёд аст. "
-            "Ин савдоро гузаред."
-        )
-
-    return message
+    text = (f"{icon} {direction} | {sym['name']} | {TF_NAME}\n"
+            f"Қувват: {score}/5 {'⭐' * score}\n"
+            f"Сабаб: {', '.join(reasons)}\n"
+            f"Вуруд (тақрибан): {price:.{d}f}\n"
+            f"Stop Loss: {sl:.{d}f} ({sl_dist / pip:.1f} {unit})\n"
+            f"Take Profit: {tp:.{d}f} ({tp_dist / pip:.1f} {unit})\n"
+            f"Лот: {lot} (хатар ≈ ${real_risk:.2f})\n"
+            f"⚠️ Нарх аз Yahoo аст. Дар MT5 SL ва TP-ро бо ҳамин МАСОФА аз нархи воқеӣ гузоред.")
+    moved = 0.0
+    if current is not None:
+        moved = (current - price) if direction == "BUY" else (price - current)
+        if moved <= -sl_dist:
+            return None                                 # нарх аллакай аз SL гузаштааст
+    progress = moved / tp_dist if tp_dist else 0.0
+    text += f"\n⏱ Сигнал {int(age_min)} дақиқа пеш (шамъ пӯшид)."
+    if current is not None:
+        text += f"\nНархи ҳозираи Yahoo: {current:.{d}f} ({progress * 100:+.0f}% ба TP)"
+    if progress >= LATE_PROGRESS:
+        text = "⏳ ДЕР ШУД: нарх аллакай ба TP наздик шудааст. Ин сигналро гузаред.\n\n" + text
+    elif age_min > LATE_AGE_MIN:
+        text = "⚠️ Сигнал дер расид. Пеш аз вуруд нархи MT5-ро бо «Вуруд» муқоиса кунед.\n\n" + text
+    if real_risk > wanted * 3:
+        text += "\n⚠️ Баланс барои ин ҷуфт хурд аст: лоти ҳадди ақал хатарро зиёд мекунад. Ин сигналро гузаред ё лотро ҳисоб кунед."
+    return text
 
 
-# =============== STATE ========================
-
+# ---------- Ҳолат (барои такрор накардани сигнал) ----------
 def load_state():
-
     try:
-
-        with open(
-            STATE_FILE,
-            "r",
-            encoding="utf-8"
-        ) as file:
-
-            state = json.load(file)
-
+        with open(STATE_FILE, encoding="utf-8") as f:
+            st = json.load(f)
     except Exception:
-
-        state = {}
-
-    state.setdefault("bars", {})
-    state.setdefault("heartbeat", "")
-
-    return state
+        st = {}
+    st.setdefault("bars", {})
+    return st
 
 
-def save_state(state):
-
-    with open(
-        STATE_FILE,
-        "w",
-        encoding="utf-8"
-    ) as file:
-
-        json.dump(
-            state,
-            file,
-            indent=2
-        )
+def save_state(st):
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump(st, f, indent=1)
 
 
-# =============== TEST =========================
-
-def test_bot():
-
-    lines = [
-        "✅ SIGNAL BOT TEST",
-        "Telegram connection test"
-    ]
-
-    for symbol in SYMBOLS:
-
-        df = fetch(
-            symbol["yahoo"],
-            TF_INTERVAL,
-            "5d"
-        )
-
-        if df is None or df.empty:
-
-            lines.append(
-                f"{symbol['name']}: DATA ERROR ❌"
-            )
-
-        else:
-
-            price = df.iloc[-1]["close"]
-
-            lines.append(
-                f"{symbol['name']}: "
-                f"{price:.{symbol['digits']}f} ✅"
-            )
-
-    send_telegram("\n".join(lines))
-
-
-# =============== MAIN =========================
-
+# ---------- Барнома ----------
 def main():
-
-    log("Signal Bot started")
-
-    if TEST_MODE:
-
-        log("TEST MODE is ON")
-
-        test_bot()
-
-        return
-
     now = datetime.now(timezone.utc)
-
     state = load_state()
 
-    for symbol in SYMBOLS:
+    if TEST_MODE:
+        lines = ["✅ Бот кор мекунад! Санҷиш:"]
+        for s in SYMBOLS:
+            raw = fetch(s["yahoo"], TF_INTERVAL, "5d")
+            if raw is None or raw.empty:
+                lines.append(f"{s['name']}: маълумот нагирифта шуд ❌")
+            else:
+                lines.append(f"{s['name']}: {raw.iloc[-1]['close']:.{s['digits']}f} ✅")
+        send_telegram("\n".join(lines))
+        save_state(state)
+        return
 
-        name = symbol["name"]
-
-        log(f"Analyzing {name}")
-
-        raw = fetch(
-            symbol["yahoo"],
-            TF_INTERVAL,
-            TF_RANGE
-        )
-
-        df = prepare(
-            raw,
-            TF_MIN,
-            now
-        )
-
+    for s in SYMBOLS:
+        name = s["name"]
+        raw = fetch(s["yahoo"], TF_INTERVAL, TF_RANGE)
+        df = prepare(raw, TF_MIN, now)
         if df is None:
-
-            log(f"{name}: M15 data unavailable")
+            log(f"{name}: маълумот нарасид")
             continue
 
-        current = df.iloc[-1]
+        cur = df.iloc[-1]
+        key = cur["time"].isoformat()
+        last = state["bars"].get(name)
+        if last == key:
+            continue                                    # ин шамъ аллакай таҳлил шудааст
+        last_dt = datetime.fromisoformat(last) if last else None
+        current_price = float(raw.iloc[-1]["close"])    # нархи ҳозира (шамъи ҳанӯз кушода)
 
-        bar_key = current["time"].isoformat()
-
-        if state["bars"].get(name) == bar_key:
-
-            log(f"{name}: Already analyzed")
+        # Шамъҳои пӯшидаи нав, ки дар танаффус аз даст рафта буданд
+        cutoff = now - timedelta(minutes=SIGNAL_MAX_AGE_MIN)
+        first_i = len(df) - (MAX_CATCHUP_BARS if last_dt else 1)
+        cands = []
+        for i in range(max(first_i, EMA_TREND), len(df)):
+            t = df.iloc[i]["time"]
+            bar_end = t + timedelta(minutes=TF_MIN)
+            if last_dt is not None and t <= last_dt:
+                continue
+            if bar_end < cutoff:
+                continue
+            if TRADE_HOURS_UTC and not (TRADE_HOURS_UTC[0] <= bar_end.hour < TRADE_HOURS_UTC[1]):
+                continue
+            cands.append(i)
+        if not cands:
+            state["bars"][name] = key
             continue
 
-        bar_end = (
-            current["time"]
-            + timedelta(minutes=TF_MIN)
-        )
-
-        stale = (
-            now - bar_end
-            > timedelta(minutes=MAX_BAR_AGE_MIN)
-        )
-
-        off_hours = (
-            TRADE_HOURS_UTC is not None
-            and not (
-                TRADE_HOURS_UTC[0]
-                <= bar_end.hour
-                < TRADE_HOURS_UTC[1]
-            )
-        )
-
-        if stale or off_hours:
-
-            state["bars"][name] = bar_key
-            save_state(state)
-
-            log(f"{name}: Outside trading time")
-            continue
-
-        htf_raw = fetch(
-            symbol["yahoo"],
-            HTF_INTERVAL,
-            HTF_RANGE
-        )
-
-        htf = prepare(
-            htf_raw,
-            HTF_MIN,
-            now
-        )
-
+        htf = prepare(fetch(s["yahoo"], HTF_INTERVAL, HTF_RANGE), HTF_MIN, now)
         if htf is None:
-
-            log(f"{name}: H1 data unavailable")
+            log(f"{name}: маълумоти H1 нарасид")
             continue
 
-        result = analyze(df, htf)
-
-        if result is None:
-
-            state["bars"][name] = bar_key
-            save_state(state)
-
-            log(f"{name}: No signal")
+        found = None
+        for i in cands:
+            bar_end = df.iloc[i]["time"] + timedelta(minutes=TF_MIN)
+            htf_part = htf[htf["time"] + timedelta(minutes=HTF_MIN) <= bar_end]
+            if len(htf_part) < 2:
+                continue
+            res = analyze(df.iloc[:i + 1], htf_part)
+            if res is not None and res[1] >= MIN_SCORE:
+                found = (i, res)                        # охирин сигнал боқӣ мемонад
+        if found is None:
+            state["bars"][name] = key
             continue
 
-        direction, score, reasons = result
-
-        if score < MIN_SCORE:
-
-            state["bars"][name] = bar_key
-            save_state(state)
-
-            log(f"{name}: Weak signal")
+        i, (direction, score, reasons) = found
+        row = df.iloc[i]
+        age_min = (now - (row["time"] + timedelta(minutes=TF_MIN))).total_seconds() / 60
+        text = build_message(s, direction, score, reasons, float(row["close"]), float(row["atr"]),
+                             age_min, current_price)
+        if text is None:
+            log(f"{name}: сигнал дер шуд (нарх аллакай аз SL гузашт), нафиристода шуд")
+            state["bars"][name] = key
             continue
+        if send_telegram(text):
+            log(f"Сигнал фиристода шуд: {name} {direction} хол={score} ({age_min:.0f} дақиқа пеш)")
+            state["bars"][name] = key                   # агар фиристода нашуд, дафъаи оянда такрор мекунем
 
-        if (
-            pd.isna(current["atr"])
-            or current["atr"] <= 0
-        ):
-
-            log(f"{name}: Invalid ATR")
-            continue
-
-        message = build_message(
-            symbol,
-            direction,
-            score,
-            reasons,
-            float(current["close"]),
-            float(current["atr"])
-        )
-
-        if send_telegram(message):
-
-            log(
-                f"SIGNAL SENT: {name} "
-                f"{direction} score={score}"
-            )
-
-            state["bars"][name] = bar_key
-            save_state(state)
-
-        else:
-
-            log(
-                f"{name}: Telegram failed, "
-                "will retry next run"
-            )
-
-    # Daily heartbeat
     today = now.strftime("%Y-%m-%d")
-
-    if (
-        state.get("heartbeat") != today
-        and now.weekday() < 5
-        and now.hour >= 7
-    ):
-
-        if send_telegram(
-            "💓 Signal Bot имрӯз фаъол аст."
-        ):
-
+    if state.get("heartbeat") != today and now.weekday() < 5 and now.hour >= 7:
+        if send_telegram("💓 Бот имрӯз кор карда истодааст."):
             state["heartbeat"] = today
-            save_state(state)
 
-    log("Bot finished successfully")
+    save_state(state)
 
-
-# =============== START ========================
 
 if __name__ == "__main__":
-
-    try:
-
-        main()
-
-    except Exception as error:
-
-        log(
-            f"CRITICAL ERROR: "
-            f"{type(error).__name__}: {error}"
-        )
-
-        raise
-    
+    main()
