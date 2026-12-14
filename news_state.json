@@ -7,6 +7,8 @@
  ],
  "seen": {
   "Cointelegraph": [
+   "https://cointelegraph.com/news/us-regulator-occ-genius-act-stablecoin-licensing-new-rules?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
+   "https://cointelegraph.com/news/us-3m-usdt-seizure-crackdown-400m-ransomware-network?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
    "https://cointelegraph.com/news/etherscan-server-breach-linked-microsoft-vulnerabilities?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
    "https://cointelegraph.com/news/drifts-recovery-plan-falls-apart-successor-exchange-velocity-shuts-down?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
    "https://cointelegraph.com/news/bitcoin-hovers-47k-crypto-markets-fall-despite-wall-street-gains?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
@@ -70,7 +72,7 @@
   ]
  },
  "cal": {
-  "fetched": "2026-12-14T21:14:19.751477+00:00",
+  "fetched": "2026-12-14T22:31:27.513094+00:00",
   "events": [
    {
     "id": "2026-12-15T07:00:00+00:00|GBP|Unemployment Rate",
@@ -93,7 +95,7 @@
     "title": "PPI m/m",
     "cur": "USD",
     "time": "2026-12-15T13:30:00+00:00",
-    "forecast": "-0.2%",
+    "forecast": "-0.1%",
     "previous": "0.3%"
    },
    {
@@ -133,7 +135,7 @@
     "title": "MPC Official Bank Rate Votes",
     "cur": "GBP",
     "time": "2026-12-17T12:00:00+00:00",
-    "forecast": "6-0-3",
+    "forecast": "5-0-4",
     "previous": "9-0-0"
    },
    {
