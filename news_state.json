@@ -3,10 +3,13 @@
   "2026-12-10T13:30:00+00:00|USD|Core CPI m/m",
   "2026-12-10T13:30:00+00:00|USD|Core CPI y/y",
   "2026-12-10T13:30:00+00:00|USD|CPI m/m",
-  "2026-12-10T13:30:00+00:00|USD|CPI y/y"
+  "2026-12-10T13:30:00+00:00|USD|CPI y/y",
+  "2026-12-15T13:30:00+00:00|USD|Core PPI m/m",
+  "2026-12-15T13:30:00+00:00|USD|PPI m/m"
  ],
  "seen": {
   "Cointelegraph": [
+   "https://cointelegraph.com/news/euroclear-french-central-bank-tokenized-debt?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
    "https://cointelegraph.com/news/perpetuals-crypto-trading-losses-with-mandatory-stop-loss-contracts?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
    "https://cointelegraph.com/news/esma-urge-avoid-unauthorized-providers-mica?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
    "https://cointelegraph.com/news/crypto-hackers-shatter-theft-records-with-96b-haul-in-2026-certik?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
@@ -81,7 +84,7 @@
   ]
  },
  "cal": {
-  "fetched": "2026-12-15T11:38:42.680344+00:00",
+  "fetched": "2026-12-15T13:08:49.171607+00:00",
   "events": [
    {
     "id": "2026-12-15T07:00:00+00:00|GBP|Unemployment Rate",
