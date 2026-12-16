@@ -9,6 +9,7 @@
  ],
  "seen": {
   "Cointelegraph": [
+   "https://cointelegraph.com/markets/bitcoin-could-bottom-40k-sink-30k-cryptoquant-ceo?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
    "https://cointelegraph.com/news/zcash-zebra-hurdle-quantum-resistant-upgrade?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
    "https://cointelegraph.com/news/what-happened-in-crypto-today?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
    "https://cointelegraph.com/news/crypto-insurers-could-scrutinize-post-quantum-plans-at-next-renewals?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound",
@@ -99,7 +100,7 @@
   ]
  },
  "cal": {
-  "fetched": "2026-12-16T07:19:48.853229+00:00",
+  "fetched": "2026-12-16T09:13:01.351390+00:00",
   "events": [
    {
     "id": "2026-12-15T07:00:00+00:00|GBP|Unemployment Rate",
