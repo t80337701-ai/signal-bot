@@ -116,103 +116,23 @@
   ]
  },
  "cal": {
-  "fetched": "2026-12-20T05:10:15.677411+00:00",
+  "fetched": "2026-12-20T06:20:56.633374+00:00",
   "events": [
    {
-    "id": "2026-12-15T07:00:00+00:00|GBP|Unemployment Rate",
-    "title": "Unemployment Rate",
-    "cur": "GBP",
-    "time": "2026-12-15T07:00:00+00:00",
-    "forecast": "4.6%",
-    "previous": "4.6%"
-   },
-   {
-    "id": "2026-12-15T13:30:00+00:00|USD|Core PPI m/m",
-    "title": "Core PPI m/m",
+    "id": "2026-12-23T13:30:00+00:00|USD|Core PCE Price Index m/m",
+    "title": "Core PCE Price Index m/m",
     "cur": "USD",
-    "time": "2026-12-15T13:30:00+00:00",
+    "time": "2026-12-23T13:30:00+00:00",
     "forecast": "0.2%",
     "previous": "0.3%"
    },
    {
-    "id": "2026-12-15T13:30:00+00:00|USD|PPI m/m",
-    "title": "PPI m/m",
+    "id": "2026-12-23T13:30:00+00:00|USD|Final GDP q/q",
+    "title": "Final GDP q/q",
     "cur": "USD",
-    "time": "2026-12-15T13:30:00+00:00",
-    "forecast": "-0.1%",
-    "previous": "0.3%"
-   },
-   {
-    "id": "2026-12-16T07:00:00+00:00|GBP|CPI y/y",
-    "title": "CPI y/y",
-    "cur": "GBP",
-    "time": "2026-12-16T07:00:00+00:00",
-    "forecast": "3.7%",
-    "previous": "3.6%"
-   },
-   {
-    "id": "2026-12-16T13:30:00+00:00|USD|Core Retail Sales m/m",
-    "title": "Core Retail Sales m/m",
-    "cur": "USD",
-    "time": "2026-12-16T13:30:00+00:00",
-    "forecast": "-0.1%",
-    "previous": "0.6%"
-   },
-   {
-    "id": "2026-12-16T13:30:00+00:00|USD|Retail Sales m/m",
-    "title": "Retail Sales m/m",
-    "cur": "USD",
-    "time": "2026-12-16T13:30:00+00:00",
-    "forecast": "0.0%",
-    "previous": "0.2%"
-   },
-   {
-    "id": "2026-12-17T12:00:00+00:00|GBP|Monetary Policy Summary",
-    "title": "Monetary Policy Summary",
-    "cur": "GBP",
-    "time": "2026-12-17T12:00:00+00:00",
-    "forecast": "-",
-    "previous": "-"
-   },
-   {
-    "id": "2026-12-17T12:00:00+00:00|GBP|MPC Official Bank Rate Votes",
-    "title": "MPC Official Bank Rate Votes",
-    "cur": "GBP",
-    "time": "2026-12-17T12:00:00+00:00",
-    "forecast": "5-0-4",
-    "previous": "9-0-0"
-   },
-   {
-    "id": "2026-12-17T12:00:00+00:00|GBP|Official Bank Rate",
-    "title": "Official Bank Rate",
-    "cur": "GBP",
-    "time": "2026-12-17T12:00:00+00:00",
-    "forecast": "4.25%",
-    "previous": "4.00%"
-   },
-   {
-    "id": "2026-12-17T13:15:00+00:00|EUR|Main Refinancing Rate",
-    "title": "Main Refinancing Rate",
-    "cur": "EUR",
-    "time": "2026-12-17T13:15:00+00:00",
-    "forecast": "2.90%",
-    "previous": "2.65%"
-   },
-   {
-    "id": "2026-12-17T13:15:00+00:00|EUR|Monetary Policy Statement",
-    "title": "Monetary Policy Statement",
-    "cur": "EUR",
-    "time": "2026-12-17T13:15:00+00:00",
-    "forecast": "-",
-    "previous": "-"
-   },
-   {
-    "id": "2026-12-17T13:45:00+00:00|EUR|ECB Press Conference",
-    "title": "ECB Press Conference",
-    "cur": "EUR",
-    "time": "2026-12-17T13:45:00+00:00",
-    "forecast": "-",
-    "previous": "-"
+    "time": "2026-12-23T13:30:00+00:00",
+    "forecast": "4.3%",
+    "previous": "4.3%"
    }
   ]
  },
