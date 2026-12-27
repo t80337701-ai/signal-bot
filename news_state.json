@@ -116,23 +116,15 @@
   ]
  },
  "cal": {
-  "fetched": "2026-12-27T05:19:50.999107+00:00",
+  "fetched": "2026-12-27T06:51:34.693934+00:00",
   "events": [
    {
-    "id": "2026-12-23T13:30:00+00:00|USD|Core PCE Price Index m/m",
-    "title": "Core PCE Price Index m/m",
+    "id": "2026-12-30T19:00:00+00:00|USD|FOMC Meeting Minutes",
+    "title": "FOMC Meeting Minutes",
     "cur": "USD",
-    "time": "2026-12-23T13:30:00+00:00",
-    "forecast": "0.2%",
-    "previous": "0.3%"
-   },
-   {
-    "id": "2026-12-23T13:30:00+00:00|USD|Final GDP q/q",
-    "title": "Final GDP q/q",
-    "cur": "USD",
-    "time": "2026-12-23T13:30:00+00:00",
-    "forecast": "4.3%",
-    "previous": "4.3%"
+    "time": "2026-12-30T19:00:00+00:00",
+    "forecast": "-",
+    "previous": "-"
    }
   ]
  },
